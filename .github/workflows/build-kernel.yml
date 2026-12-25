@@ -183,6 +183,8 @@ jobs:
           $CFG --disable CONFIG_DEBUG_INFO
           $CFG --disable CONFIG_FTRACE
           $CFG --disable CONFIG_FUNCTION_TRACER
+          $CFG --disable CONFIG_QCOM_RTB
+          $CFG --disable CONFIG_QCOM_RTB_SEPARATE_CPUS
           $CFG --disable CONFIG_SLUB_DEBUG_ON
           $CFG --disable CONFIG_PROVE_LOCKING
           $CFG --disable CONFIG_LOCK_STAT
