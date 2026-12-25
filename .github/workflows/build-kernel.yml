@@ -143,10 +143,11 @@ jobs:
           $CFG --enable CONFIG_OVERLAY_FS
 
           # ZRAM (2GB gaming memory headroom on 4GB XZ2)
+          # Note: Stargate 4.9 updated lz4.h without LZ4_STREAMHCSIZE, so keep CRYPTO_LZ4 (disable CRYPTO_LZ4HC)
           $CFG --enable CONFIG_ZRAM
           $CFG --enable CONFIG_ZSMALLOC
           $CFG --enable CONFIG_CRYPTO_LZ4
-          $CFG --enable CONFIG_CRYPTO_LZ4HC
+          $CFG --disable CONFIG_CRYPTO_LZ4HC
           if [ "${{ inputs.zram_algo }}" = "zstd" ]; then
             $CFG --enable CONFIG_ZSTD_COMPRESS
             $CFG --enable CONFIG_ZSTD_DECOMPRESS
