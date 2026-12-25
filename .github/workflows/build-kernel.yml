@@ -201,16 +201,7 @@ jobs:
             # and forcibly writes '1' to /sys/fs/selinux/enforce during second-stage init.
             # For BRING-UP ONLY (selinux_permissive=true), clamp sel_write_enforce() to 0 so
             # we can boot, capture avc:denied logs, and later ship a genuine Enforcing build.
-            python3 - << 'PY'
-            from pathlib import Path
-            p = Path("security/selinux/selinuxfs.c")
-            s = p.read_text(encoding="utf-8")
-            needle = 'if (sscanf(page, "%d", &new_value) != 1)\n\t\tgoto out;'
-            assert needle in s, "Expected sel_write_enforce pattern not found in selinuxfs.c"
-            patch = needle + '\n\n\t/* AKARI BRING-UP ONLY (selinux_permissive=true) */\n\tnew_value = 0;'
-            p.write_text(s.replace(needle, patch, 1), encoding="utf-8")
-            print("[INFO] Applied bring-up permissive clamp to security/selinux/selinuxfs.c")
-            PY
+            python3 -c 'from pathlib import Path; p=Path("security/selinux/selinuxfs.c"); s=p.read_text("utf-8"); needle="if (sscanf(page, \"%d\", &new_value) != 1)\n\t\tgoto out;"; assert needle in s, "sel_write_enforce pattern not found"; p.write_text(s.replace(needle, needle+"\n\n\t/* AKARI BRING-UP ONLY */\n\tnew_value = 0;", 1), "utf-8"); print("[INFO] Clamped sel_write_enforce to 0")'
           else
             $CFG --enable CONFIG_SECURITY_SELINUX
           fi
