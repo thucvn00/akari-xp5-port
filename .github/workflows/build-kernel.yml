@@ -44,6 +44,14 @@ on:
         required: false
         default: false
         type: boolean
+      linker:
+        description: "Linker choice: lld (Stargate 4.9.337) or bfd (Kang/stock 4.9.206)"
+        required: false
+        default: "lld"
+        type: choice
+        options:
+          - lld
+          - bfd
       toolchain_repo_url:
         description: "Optional custom Clang repo URL (leave empty to use proven Clang 14 + GCC 4.9)"
         required: false
@@ -223,17 +231,18 @@ jobs:
         run: |
           set -euo pipefail
           set +e
+          if [ "${{ inputs.linker }}" = "bfd" ]; then
+            MAKE_BINUTILS="LD=aarch64-linux-android-ld AR=aarch64-linux-android-ar NM=aarch64-linux-android-nm OBJCOPY=aarch64-linux-android-objcopy OBJDUMP=aarch64-linux-android-objdump STRIP=aarch64-linux-android-strip"
+          else
+            MAKE_BINUTILS="LD=ld.lld AR=llvm-ar NM=llvm-nm OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip"
+          fi
+          # shellcheck disable=SC2086
           make -j"$(nproc --all)" O=out ARCH=arm64 SUBARCH=arm64 \
             CC="clang -gdwarf-4" \
             CLANG_TRIPLE=aarch64-linux-gnu- \
             CROSS_COMPILE=aarch64-linux-android- \
             CROSS_COMPILE_ARM32=arm-linux-androideabi- \
-            LD=ld.lld \
-            AR=llvm-ar \
-            NM=llvm-nm \
-            OBJCOPY=llvm-objcopy \
-            OBJDUMP=llvm-objdump \
-            STRIP=llvm-strip \
+            $MAKE_BINUTILS \
             Image.gz-dtb 2>&1 | tee out/build.log
           RC=${PIPESTATUS[0]}
           set -e
