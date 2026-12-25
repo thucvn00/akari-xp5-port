@@ -1,0 +1,103 @@
+# ==============================================================================
+# Debloat List for Xperia 5 (Android 11) -> Xperia XZ2 (akari) Gaming Port
+# Paths are relative to mounted/staged system root (supports system/ prefix or direct root).
+# Lines starting with '#' and empty lines are ignored.
+# ==============================================================================
+
+# --- MANDATORY REMOVALS (Scope Constraint: Save RAM & avoid PowerHAL conflicts) ---
+system/priv-app/CinemaPro
+system/app/CinemaPro
+system/product/priv-app/CinemaPro
+system/product/app/CinemaPro
+system/system_ext/priv-app/CinemaPro
+system/priv-app/GameEnhancer
+system/app/GameEnhancer
+system/product/priv-app/GameEnhancer
+system/product/app/GameEnhancer
+system/system_ext/priv-app/GameEnhancer
+system/priv-app/SomcGameEnhancerService
+system/app/SomcGameEnhancerService
+system/product/priv-app/SomcGameEnhancerService
+system/product/app/SomcGameEnhancerService
+system/system_ext/priv-app/SomcGameEnhancerService
+system/etc/permissions/com.sonymobile.gameenhancer.xml
+system/etc/permissions/privapp-permissions-com.sonymobile.gameenhancer.xml
+system/product/etc/permissions/privapp-permissions-com.sonymobile.gameenhancer.xml
+system/system_ext/etc/permissions/privapp-permissions-com.sonymobile.gameenhancer.xml
+
+# --- XP5 Triple-Camera / Kumano-only Camera Packages (Replaced by XZ2 Motion Eye) ---
+system/priv-app/SemcCameraUI-xxhdpi-release
+system/priv-app/SomcCameraUI
+system/priv-app/SomcPhotoPro
+system/priv-app/SomcCinemaPro
+system/app/SomcPhotoAnalyzer
+system/priv-app/SomcPhotoAnalyzer
+system/priv-app/PhotoAnalyzer
+system/app/PhotoAnalyzer
+system/product/priv-app/PhotoAnalyzer
+system/priv-app/Somc3DCreator
+system/app/Somc3DCreator
+
+# --- Sony Telemetry, Diagnostics, Usage Stats & Background Bloat ---
+system/priv-app/AnonymousUsageStats
+system/app/AnonymousUsageStats
+system/priv-app/IddAgent
+system/app/IddAgent
+system/priv-app/SomcIddAgent
+system/priv-app/CrashMonitor
+system/priv-app/SomcCrashMonitor
+system/priv-app/CrashMonitorSystem
+system/priv-app/SomcDeviceUsage
+system/priv-app/SonyEntrance2
+system/app/SonyEntrance2
+system/priv-app/MyXperia
+system/priv-app/Support
+system/app/Support
+system/priv-app/XperiaLoungePass
+system/app/XperiaLoungePass
+system/priv-app/RetailDemo
+system/app/RetailDemo
+system/priv-app/DemoAppChecker
+system/app/SomcDemoMode
+
+# --- Preloaded 3rd-Party Bloatware (Safe to remove to recover >= 128 MiB GPT gap) ---
+system/app/Facebook
+system/priv-app/FacebookInstaller
+system/priv-app/FacebookNotificationServices
+system/priv-app/FacebookAppManager
+system/product/app/Facebook
+system/product/priv-app/FacebookInstaller
+system/product/priv-app/FacebookAppManager
+system/app/Netflix
+system/priv-app/NetflixActivation
+system/priv-app/NetflixPartner
+system/product/app/Netflix
+system/app/LinkedIn
+system/app/Booking
+system/app/AmazonShopping
+system/app/CallOfDutyStub
+system/app/AsphaltStub
+system/product/app/YouTubeMusicPrebuilt
+system/product/app/Videos
+system/product/app/Music2
+system/product/app/Maps
+system/product/app/Duo
+system/product/app/Drive
+system/product/app/Docs
+system/product/app/Sheets
+system/product/app/Slides
+system/product/app/Photos
+system/product/app/Gmail2
+system/product/app/Chrome
+system/app/Chrome
+system/product/app/Velvet
+system/priv-app/Velvet
+system/app/BasicDreams
+system/app/PhotoTable
+system/app/BookmarkProvider
+system/app/PartnerBookmarksProvider
+
+# --- OLED-only XP5 Services that do not apply to XZ2 IPS LCD ---
+system/priv-app/SomcAmbientDisplay
+system/app/SomcCreatorMode
+system/priv-app/SomcCreatorMode

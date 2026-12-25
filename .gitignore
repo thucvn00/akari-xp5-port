@@ -1,0 +1,34 @@
+# ==============================================================================
+# .gitignore for Xperia 5 (A11) -> Xperia XZ2 (akari) Port Workspace
+# Keeps firmware dumps, raw images, service PDFs, and build artifacts OUT of Git.
+# ==============================================================================
+
+# Raw Sony firmware dumps & service manuals
+H8216_Customized_UK_*/
+J8210_Customized_UK_*/
+Sony Xperia XZ2/
+*.sin
+*.ftf
+*.ta
+*.map
+*.msi
+*.pdf
+newflasher*
+
+# Large partition images & user OEM dumps
+*.img
+*.ext4
+*.bin
+*.elf
+*.gz
+*.xz
+
+# Build/staging/output/log directories
+work/
+out/
+logs/*
+!logs/.gitkeep
+
+# Local VoLTE binary payloads (keep manifest.json & README.md tracked, binaries local unless desired)
+patches/volte/files/*
+!patches/volte/files/.gitkeep

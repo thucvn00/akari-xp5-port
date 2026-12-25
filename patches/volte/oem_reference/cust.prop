@@ -1,0 +1,12 @@
+######################## Customized property values #########################
+ro.semc.version.cust=1313-8454
+ro.semc.version.cust_revision=R6C
+ro.somc.customerid=8773
+ro.oem.key1=1313-8454
+# volte
+persist.dbg.ims_volte_enable=1
+persist.dbg.volte_avail_ovr=1
+# hard reset
+ro.semc.emergency.masterreset=true
+#############################################################################
+

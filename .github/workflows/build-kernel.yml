@@ -1,0 +1,283 @@
+name: Build Xperia XZ2 (akari) Kernel 4.9 for Android 11 Port
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_repo_url:
+        description: "Git HTTPS URL of your akari/Tama 4.9 kernel source repository"
+        required: true
+        default: "https://github.com/aoitsme/stargate_kernel_sony_tama"
+        type: string
+      kernel_branch:
+        description: "Branch or tag name in kernel_repo_url"
+        required: true
+        default: "stargate"
+        type: string
+      defconfig:
+        description: "Kernel defconfig (tama_akari_defconfig for H8216, tama_akari_kddi_defconfig for SOV37)"
+        required: true
+        default: "tama_akari_defconfig"
+        type: string
+      variant:
+        description: "Target XZ2 variant (H8216 or SOV37)"
+        required: false
+        default: "H8216"
+        type: choice
+        options:
+          - H8216
+          - SOV37
+      zram_algo:
+        description: "Default ZRAM compression algorithm"
+        required: false
+        default: "lz4"
+        type: choice
+        options:
+          - lz4
+          - zstd
+      enable_bbr:
+        description: "Enable TCP BBR congestion control"
+        required: false
+        default: true
+        type: boolean
+      selinux_permissive:
+        description: "BRING-UP ONLY: Enable SELinux permissive support (revert to false for daily/gaming)"
+        required: false
+        default: false
+        type: boolean
+      toolchain_repo_url:
+        description: "Optional custom Clang repo URL (leave empty to use proven Clang 14 + GCC 4.9)"
+        required: false
+        default: ""
+        type: string
+      toolchain_branch:
+        description: "Optional branch for toolchain_repo_url"
+        required: false
+        default: ""
+        type: string
+
+jobs:
+  build-akari-kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout port workspace
+        uses: actions/checkout@v4
+
+      - name: Maximize runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h
+
+      - name: Install kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache cpio curl flex git \
+            kmod libelf-dev libncurses5-dev libssl-dev lz4 python3 \
+            rsync unzip wget xz-utils zip zlib1g-dev zstd
+
+      - name: Setup Clang 14 & GCC 4.9 toolchains (proven for Tama 4.9)
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/tc/clang" "$HOME/tc/gcc64" "$HOME/tc/gcc32"
+          if [ -n "${{ inputs.toolchain_repo_url }}" ]; then
+            if [ -n "${{ inputs.toolchain_branch }}" ]; then
+              git clone --depth=1 --branch "${{ inputs.toolchain_branch }}" "${{ inputs.toolchain_repo_url }}" "$HOME/tc/clang"
+            else
+              git clone --depth=1 "${{ inputs.toolchain_repo_url }}" "$HOME/tc/clang"
+            fi
+          else
+            wget -q "https://github.com/ZyCromerZ/Clang/releases/download/14.0.6-20261022-release/Clang-14.0.6-20261022.tar.gz" \
+              -O /tmp/clang.tar.gz
+            tar -xf /tmp/clang.tar.gz -C "$HOME/tc/clang"
+            rm -f /tmp/clang.tar.gz
+          fi
+
+          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_aarch64_aarch64-linux-android-4.9 "$HOME/tc/gcc64"
+          git clone --depth=1 https://github.com/LineageOS/android_prebuilts_gcc_linux-x86_arm_arm-linux-androideabi-4.9 "$HOME/tc/gcc32"
+
+          echo "$HOME/tc/clang/bin" >> "$GITHUB_PATH"
+          echo "$HOME/tc/gcc64/bin" >> "$GITHUB_PATH"
+          echo "$HOME/tc/gcc32/bin" >> "$GITHUB_PATH"
+
+      - name: Clone akari Kernel 4.9 source
+        run: |
+          set -euo pipefail
+          git clone --depth=1 --branch "${{ inputs.kernel_branch }}" \
+            "${{ inputs.kernel_repo_url }}" kernel_src
+          ls -la kernel_src/arch/arm64/configs/ | grep -iE 'akari|tama' || true
+
+      - name: Generate defconfig and apply Android 11 + Gaming config fragment
+        working-directory: kernel_src
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          make O=out ARCH=arm64 SUBARCH=arm64 "${{ inputs.defconfig }}"
+
+          CFG="scripts/config --file out/.config"
+
+          # Ensure appended DTB image (Image.gz-dtb) is generated
+          $CFG --enable CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE
+
+          # --- Barrier #2: Android 11 requirements on Kernel 4.9 ---
+          # eBPF & netd support
+          $CFG --enable CONFIG_BPF
+          $CFG --enable CONFIG_BPF_SYSCALL
+          $CFG --enable CONFIG_BPF_JIT
+          $CFG --enable CONFIG_CGROUP_BPF
+          $CFG --enable CONFIG_NET_CLS_BPF
+          $CFG --enable CONFIG_NET_ACT_BPF
+          $CFG --enable CONFIG_HAVE_EBPF_JIT
+
+          # cgroup v2 support
+          $CFG --enable CONFIG_CGROUPS
+          $CFG --enable CONFIG_MEMCG
+          $CFG --enable CONFIG_BLK_CGROUP
+          $CFG --enable CONFIG_CGROUP_SCHED
+          $CFG --enable CONFIG_CGROUP_PIDS
+          $CFG --enable CONFIG_CGROUP_FREEZER
+
+          # FUSE / Scoped Storage / OverlayFS
+          $CFG --enable CONFIG_FUSE_FS
+          $CFG --enable CONFIG_OVERLAY_FS
+
+          # ZRAM (2GB gaming memory headroom on 4GB XZ2)
+          $CFG --enable CONFIG_ZRAM
+          $CFG --enable CONFIG_ZSMALLOC
+          $CFG --enable CONFIG_CRYPTO_LZ4
+          $CFG --enable CONFIG_CRYPTO_LZ4HC
+          if [ "${{ inputs.zram_algo }}" = "zstd" ]; then
+            $CFG --enable CONFIG_ZSTD_COMPRESS
+            $CFG --enable CONFIG_ZSTD_DECOMPRESS
+            $CFG --enable CONFIG_CRYPTO_ZSTD
+          fi
+
+          # Pressure Stall Information (PSI) for Android 11 lmkd (effective if backported in tree)
+          $CFG --enable CONFIG_PSI
+
+          # TCP BBR for lower gaming network jitter
+          if [ "${{ inputs.enable_bbr }}" = "true" ]; then
+            $CFG --enable CONFIG_TCP_CONG_ADVANCED
+            $CFG --enable CONFIG_TCP_CONG_BBR
+            $CFG --enable CONFIG_NET_SCH_FQ
+            $CFG --enable CONFIG_DEFAULT_BBR
+            $CFG --set-str CONFIG_DEFAULT_TCP_CONG "bbr"
+          fi
+
+          # Keep pstore/ramoops enabled for Barrier #6 early-boot debugging!
+          $CFG --enable CONFIG_PSTORE
+          $CFG --enable CONFIG_PSTORE_CONSOLE
+          $CFG --enable CONFIG_PSTORE_RAM
+
+          # Strip heavy kernel debug overhead for better sustained gaming FPS
+          $CFG --disable CONFIG_DEBUG_INFO
+          $CFG --disable CONFIG_FTRACE
+          $CFG --disable CONFIG_FUNCTION_TRACER
+          $CFG --disable CONFIG_SLUB_DEBUG_ON
+          $CFG --disable CONFIG_PROVE_LOCKING
+          $CFG --disable CONFIG_LOCK_STAT
+          $CFG --disable CONFIG_DEBUG_LOCK_ALLOC
+
+          # Barrier #7: SELinux bring-up vs enforcing
+          if [ "${{ inputs.selinux_permissive }}" = "true" ]; then
+            echo "::warning::SELinux permissive bring-up flag enabled! Do NOT ship for daily/anti-cheat gaming."
+            $CFG --enable CONFIG_SECURITY_SELINUX
+            $CFG --enable CONFIG_SECURITY_SELINUX_DEVELOP
+            $CFG --enable CONFIG_SECURITY_SELINUX_BOOTPARAM
+          else
+            $CFG --enable CONFIG_SECURITY_SELINUX
+          fi
+
+          make O=out ARCH=arm64 SUBARCH=arm64 olddefconfig
+
+      - name: Verify critical Android 11 & Gaming Kconfig symbols
+        working-directory: kernel_src
+        run: |
+          set -euo pipefail
+          {
+            echo "=== Akari Kernel Kconfig Verification ==="
+            for sym in \
+              CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE \
+              CONFIG_BPF CONFIG_BPF_SYSCALL CONFIG_CGROUP_BPF \
+              CONFIG_CGROUPS CONFIG_MEMCG CONFIG_CGROUP_PIDS \
+              CONFIG_FUSE_FS CONFIG_OVERLAY_FS \
+              CONFIG_ZRAM CONFIG_CRYPTO_LZ4 CONFIG_ZSTD_COMPRESS \
+              CONFIG_PSI CONFIG_TCP_CONG_BBR CONFIG_DEFAULT_TCP_CONG \
+              CONFIG_PSTORE CONFIG_PSTORE_RAM \
+              CONFIG_SECURITY_SELINUX CONFIG_SECURITY_SELINUX_DEVELOP CONFIG_SECURITY_SELINUX_BOOTPARAM; do
+              grep -E "^${sym}=|^# ${sym} is not set" out/.config || echo "${sym} NOT_IN_TREE"
+            done
+          } | tee out/config_verification.txt
+
+          for must in CONFIG_BPF=y CONFIG_CGROUPS=y CONFIG_FUSE_FS=y CONFIG_ZRAM=y; do
+            if ! grep -qx "${must}" out/.config; then
+              echo "::error::Required kernel option missing after olddefconfig: ${must}"
+              exit 1
+            fi
+          done
+
+      - name: Compile Kernel Image.gz-dtb
+        working-directory: kernel_src
+        run: |
+          set -euo pipefail
+          set +e
+          make -j"$(nproc --all)" O=out ARCH=arm64 SUBARCH=arm64 \
+            CC="clang -gdwarf-4" \
+            CLANG_TRIPLE=aarch64-linux-gnu- \
+            CROSS_COMPILE=aarch64-linux-android- \
+            CROSS_COMPILE_ARM32=arm-linux-androideabi- \
+            LD=ld.lld \
+            AR=llvm-ar \
+            NM=llvm-nm \
+            OBJCOPY=llvm-objcopy \
+            OBJDUMP=llvm-objdump \
+            STRIP=llvm-strip \
+            Image.gz-dtb 2>&1 | tee out/build.log
+          RC=${PIPESTATUS[0]}
+          set -e
+          grep -nE "error:|fatal error:|undefined reference" out/build.log > out/build_error.log || true
+          if [ "$RC" -ne 0 ] || [ ! -f out/arch/arm64/boot/Image.gz-dtb ]; then
+            echo "::error::Kernel compile failed (rc=$RC). Top errors:"
+            head -n 60 out/build_error.log || true
+            exit 1
+          fi
+
+      - name: Stage kernel build artifacts & boot repack metadata
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p artifact_out
+          for f in \
+            kernel_src/out/arch/arm64/boot/Image.gz-dtb \
+            kernel_src/out/arch/arm64/boot/Image.gz \
+            kernel_src/out/arch/arm64/boot/dtbo.img \
+            kernel_src/out/.config \
+            kernel_src/out/config_verification.txt \
+            kernel_src/out/build.log \
+            kernel_src/out/build_error.log; do
+            if [ -f "$f" ]; then
+              cp -v "$f" artifact_out/
+            fi
+          done
+
+          EXTRA_CMDLINE=""
+          if [ "${{ inputs.selinux_permissive }}" = "true" ]; then
+            EXTRA_CMDLINE="androidboot.selinux=permissive"
+          fi
+          printf '%s\n' \
+            "TARGET_CODENAME=akari" \
+            "VARIANT=${{ inputs.variant }}" \
+            "ZRAM_ALGO=${{ inputs.zram_algo }}" \
+            "ENABLE_BBR=${{ inputs.enable_bbr }}" \
+            "SELINUX_PERMISSIVE=${{ inputs.selinux_permissive }}" \
+            "EXTRA_CMDLINE=${EXTRA_CMDLINE}" \
+            > artifact_out/boot_repack_metadata.env
+
+      - name: Upload akari kernel artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: akari-kernel-${{ inputs.variant }}-${{ github.run_id }}
+          path: artifact_out/
+          retention-days: 14

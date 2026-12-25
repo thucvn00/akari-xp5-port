@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "description": "VoLTE/IMS fix patch manifest for Xperia 5 (A11) -> Xperia XZ2 (akari H8216/SOV37) port (aligned with oemxz2_x1gesture_volte.img audit).",
+  "policy": {
+    "allow_oem_overwrite": false,
+    "backup_before_apply": true,
+    "verify_selinux_context": true,
+    "fail_on_missing_required": true
+  },
+  "oem_volte_reference": {
+    "source_image": "oemxz2_x1gesture_volte.img",
+    "modem_conf_value": "mcfg_sw/generic/test/ir51_92/vlvtvw/gte/mcfg_sw.mbn",
+    "oem_paths": [
+      "/oem/modem-config/modem.conf",
+      "/oem/modem-config/anysim/modem.conf"
+    ],
+    "warning": "NEVER overwrite XZ2 /oem with XP5 0.78MB /oem. Also do NOT leave Android 10 Launcher3QuickStep/SystemUI overlays from oemxz2_x1gesture_volte.img active when booting Xperia 5 Android 11."
+  },
+  "props": [
+    {
+      "key": "persist.dbg.ims_volte_enable",
+      "value": "1",
+      "comment": "Enable IMS VoLTE stack (verified from oemxz2_x1gesture_volte.img cust.prop)"
+    },
+    {
+      "key": "persist.dbg.volte_avail_ovr",
+      "value": "1",
+      "comment": "Override carrier VoLTE availability flag (verified from oemxz2_x1gesture_volte.img cust.prop)"
+    },
+    {
+      "key": "persist.dbg.vt_avail_ovr",
+      "value": "1",
+      "comment": "Override VT availability"
+    },
+    {
+      "key": "persist.dbg.wfc_avail_ovr",
+      "value": "1",
+      "comment": "Override Wi-Fi Calling availability"
+    },
+    {
+      "key": "persist.radio.rat_on",
+      "value": "combine",
+      "comment": "Combine RAT reporting for Qualcomm RIL"
+    },
+    {
+      "key": "persist.radio.data_ltd_sys_ind",
+      "value": "1",
+      "comment": "Enable limited service indication"
+    },
+    {
+      "key": "persist.radio.data_con_rprt",
+      "value": "1",
+      "comment": "Report data connection state to IMS"
+    }
+  ],
+  "entries": [
+    {
+      "id": "carrier_config_res_305",
+      "source": "files/product/overlay/com.android.carrierconfig-res-305.apk",
+      "target": "system/product/overlay/com.android.carrierconfig-res-305.apk",
+      "mode": "0644",
+      "owner": "0:0",
+      "selinux_context": "u:object_r:system_file:s0",
+      "required": false,
+      "notes": "Extracted from oemxz2_x1gesture_volte.img (/overlay/com.android.carrierconfig-res-305.apk)."
+    },
+    {
+      "id": "apns_conf_xml",
+      "source": "files/product/etc/apns-conf.xml",
+      "target": "system/product/etc/apns-conf.xml",
+      "mode": "0644",
+      "owner": "0:0",
+      "selinux_context": "u:object_r:system_file:s0",
+      "required": false,
+      "notes": "Extracted from oemxz2_x1gesture_volte.img (/telephony/apns-conf.xml) for VN/EU carrier APN/IMS profiles."
+    },
+    {
+      "id": "ims_apk",
+      "source": "files/system_ext/priv-app/ims/ims.apk",
+      "target": "system/system_ext/priv-app/ims/ims.apk",
+      "mode": "0644",
+      "owner": "0:0",
+      "selinux_context": "u:object_r:system_file:s0",
+      "required": false,
+      "notes": "Optional Tama-compatible QTI IMS APK if XP5 ims.apk crashes on SDM845 vendor."
+    },
+    {
+      "id": "qti_telephony_common",
+      "source": "files/system_ext/framework/qti-telephony-common.jar",
+      "target": "system/system_ext/framework/qti-telephony-common.jar",
+      "mode": "0644",
+      "owner": "0:0",
+      "selinux_context": "u:object_r:system_file:s0",
+      "required": false,
+      "notes": "Optional matching qti-telephony-common.jar for IMS/RIL binder alignment."
+    },
+    {
+      "id": "ims_ext_common",
+      "source": "files/system_ext/framework/ims-ext-common.jar",
+      "target": "system/system_ext/framework/ims-ext-common.jar",
+      "mode": "0644",
+      "owner": "0:0",
+      "selinux_context": "u:object_r:system_file:s0",
+      "required": false,
+      "notes": "Optional matching ims-ext-common.jar if required by carrier IMS."
+    },
+    {
+      "id": "lib_imscamera_jni",
+      "source": "files/system_ext/lib64/libimscamera_jni.so",
+      "target": "system/system_ext/lib64/libimscamera_jni.so",
+      "mode": "0644",
+      "owner": "0:0",
+      "selinux_context": "u:object_r:system_lib_file:s0",
+      "required": false,
+      "notes": "Optional 64-bit IMS JNI shim if needed by ims.apk."
+    },
+    {
+      "id": "lib_imsmedia_jni",
+      "source": "files/system_ext/lib64/libimsmedia_jni.so",
+      "target": "system/system_ext/lib64/libimsmedia_jni.so",
+      "mode": "0644",
+      "owner": "0:0",
+      "selinux_context": "u:object_r:system_lib_file:s0",
+      "required": false,
+      "notes": "Optional 64-bit IMS media JNI library."
+    },
+    {
+      "id": "privapp_permissions_volte",
+      "source": "files/system_ext/etc/permissions/privapp-permissions-volte-akari.xml",
+      "target": "system/system_ext/etc/permissions/privapp-permissions-volte-akari.xml",
+      "mode": "0644",
+      "owner": "0:0",
+      "selinux_context": "u:object_r:system_file:s0",
+      "required": false,
+      "notes": "Optional whitelist for patched IMS/CarrierConfig packages."
+    }
+  ]
+}
