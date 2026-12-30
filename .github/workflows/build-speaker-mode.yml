@@ -1,0 +1,88 @@
+name: Build AkariSpeakerMode APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "apps/AkariSpeakerMode/**"
+      - ".github/workflows/build-speaker-mode.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "11"
+
+      - name: Setup Android SDK build-tools 30.0.3 & platform 30
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          yes | "${SDK}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-30" "build-tools;30.0.3" >/dev/null
+          echo "SDK=${SDK}" >> "$GITHUB_ENV"
+
+      - name: Compile, link, dex, align & sign AkariSpeakerMode.apk
+        run: |
+          set -euo pipefail
+          APP="apps/AkariSpeakerMode"
+          BT="${SDK}/build-tools/30.0.3"
+          AJAR="${SDK}/platforms/android-30/android.jar"
+          WORK="$(mktemp -d)"
+
+          mkdir -p "${WORK}/res_compiled" "${WORK}/gen" "${WORK}/classes" "${WORK}/dex"
+
+          # 1. Compile & link resources with aapt2
+          "${BT}/aapt2" compile --dir "${APP}/res" -o "${WORK}/res_compiled.zip"
+          "${BT}/aapt2" link \
+            -I "${AJAR}" \
+            --manifest "${APP}/AndroidManifest.xml" \
+            --java "${WORK}/gen" \
+            -o "${WORK}/unsigned.apk" \
+            "${WORK}/res_compiled.zip"
+
+          # 2. Compile Java sources
+          javac -source 8 -target 8 -classpath "${AJAR}" -d "${WORK}/classes" \
+            "${WORK}/gen/com/akari/speakermode/R.java" \
+            "${APP}/src/com/akari/speakermode/"*.java
+
+          # 3. Dex with d8
+          "${BT}/d8" --min-api 29 --lib "${AJAR}" --output "${WORK}/dex" \
+            $(find "${WORK}/classes" -name '*.class')
+
+          # 4. Add classes.dex into APK (uncompressed STORED not required but zip cleanly)
+          cp "${WORK}/unsigned.apk" "${WORK}/with_dex.apk"
+          (cd "${WORK}/dex" && zip -q -0 -u "${WORK}/with_dex.apk" classes.dex)
+
+          # 5. Zipalign
+          "${BT}/zipalign" -f -p 4 "${WORK}/with_dex.apk" "${WORK}/aligned.apk"
+
+          # 6. Generate release keystore & sign (v1 + v2)
+          keytool -genkeypair -v -keystore "${WORK}/akari.jks" \
+            -storepass akari1234 -keypass akari1234 \
+            -alias akari -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=AkariSpeakerMode, O=AkariPort, C=VN" >/dev/null 2>&1
+
+          mkdir -p out_apk
+          "${BT}/apksigner" sign \
+            --ks "${WORK}/akari.jks" \
+            --ks-pass pass:akari1234 \
+            --key-pass pass:akari1234 \
+            --ks-key-alias akari \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --out out_apk/AkariSpeakerMode.apk \
+            "${WORK}/aligned.apk"
+
+          "${BT}/apksigner" verify --print-certs out_apk/AkariSpeakerMode.apk
+          "${BT}/aapt2" dump badging out_apk/AkariSpeakerMode.apk | head -n 15
+          ls -lh out_apk/AkariSpeakerMode.apk
+
+      - name: Upload AkariSpeakerMode.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: AkariSpeakerMode-apk
+          path: out_apk/AkariSpeakerMode.apk
+          retention-days: 14

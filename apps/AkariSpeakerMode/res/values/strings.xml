@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Chế độ loa</string>
+    <string name="tile_default">Loa: Stereo</string>
+    <string name="tile_stereo">Loa: Stereo</string>
+    <string name="tile_mono">Loa: Mono</string>
+    <string name="tile_right">Loa: Phải+LT</string>
+</resources>
