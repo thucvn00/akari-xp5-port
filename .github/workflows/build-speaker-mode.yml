@@ -16,12 +16,12 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "11"
+          java-version: "17"
 
       - name: Setup Android SDK build-tools 30.0.3 & platform 30
         run: |
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          yes | "${SDK}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-30" "build-tools;30.0.3" >/dev/null
+          (yes || true) | "${SDK}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-30" "build-tools;30.0.3" >/dev/null
           echo "SDK=${SDK}" >> "$GITHUB_ENV"
 
       - name: Compile, link, dex, align & sign AkariSpeakerMode.apk
