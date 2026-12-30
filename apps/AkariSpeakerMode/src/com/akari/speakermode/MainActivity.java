@@ -51,18 +51,19 @@ public class MainActivity extends Activity {
         root.addView(statusView, statusLp);
 
         permView = new TextView(this);
-        permView.setText("Cần cấp quyền 'Sửa đổi cài đặt hệ thống' để đổi chế độ loa.");
+        permView.setText("Cần cấp quyền WRITE_SECURE_SETTINGS 1 lần qua ADB:\nadb shell pm grant com.akari.speakermode android.permission.WRITE_SECURE_SETTINGS");
         permView.setTextColor(Color.parseColor("#FFB74D"));
-        permView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        permView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         root.addView(permView);
 
-        permBtn = makeButton("Cấp quyền ngay", "#E65100");
+        permBtn = makeButton("Kiểm tra lại quyền", "#E65100");
         permBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Intent i = new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS);
-                i.setData(Uri.parse("package:" + getPackageName()));
-                startActivity(i);
+                refreshUi();
+                if (!ModeHelper.canWriteSettings(MainActivity.this)) {
+                    Toast.makeText(MainActivity.this, "Chưa có WRITE_SECURE_SETTINGS", Toast.LENGTH_SHORT).show();
+                }
             }
         });
         LinearLayout.LayoutParams permBtnLp = btnParams();
@@ -118,7 +119,7 @@ public class MainActivity extends Activity {
 
     private void chooseMode(int mode) {
         if (!ModeHelper.canWriteSettings(this)) {
-            Toast.makeText(this, "Vui lòng cấp quyền 'Sửa đổi cài đặt hệ thống' trước", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Chưa cấp WRITE_SECURE_SETTINGS (chạy lệnh ADB 1 lần)", Toast.LENGTH_SHORT).show();
             return;
         }
         ModeHelper.setMode(this, mode);

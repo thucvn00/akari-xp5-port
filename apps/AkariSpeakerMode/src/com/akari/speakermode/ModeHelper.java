@@ -54,7 +54,8 @@ public final class ModeHelper {
     }
 
     public static boolean canWriteSettings(Context ctx) {
-        return Settings.System.canWrite(ctx);
+        return ctx.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS")
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
     }
 
     public static void setMode(Context ctx, int mode) {
@@ -137,7 +138,7 @@ public final class ModeHelper {
                 Settings.System.putInt(ctx.getContentResolver(), KEY_MASTER_MONO, 1);
                 Settings.System.putFloat(ctx.getContentResolver(), KEY_MASTER_BALANCE, center ? 0.0f : 1.0f);
             }
-        } catch (SecurityException ignored) {
+        } catch (RuntimeException ignored) {
         }
     }
 }
